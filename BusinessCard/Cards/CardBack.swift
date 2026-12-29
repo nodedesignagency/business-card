@@ -30,6 +30,8 @@ struct CardBack: View {
             RoundedRectangle(cornerRadius: isOpen ? 20 : 46)
                 .fill(.white)
                 .overlay(RoundedRectangle(cornerRadius: isOpen ? 20 : 46).strokeBorder(Color.ink, lineWidth: 2.5))
+                // Sized on its own, so the hidden code can't hold the closed plate open.
+                .frame(width: isOpen ? 284 : 92, height: isOpen ? 354 : 92)
 
             Pip(suit: suit)
                 .fill(suit.palette.pip)
@@ -53,7 +55,6 @@ struct CardBack: View {
             .opacity(isOpen ? 1 : 0)
             .scaleEffect(isOpen ? 1 : 0.8)
         }
-        .frame(width: isOpen ? 284 : 92, height: isOpen ? 354 : 92)
     }
 }
 
