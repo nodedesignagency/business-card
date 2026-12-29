@@ -16,19 +16,16 @@ struct CardScreen: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            TimelineView(.animation(paused: scenePhase == .background)) { context in
-                let rig = lanyard.rig(at: context.date, in: proxy.size)
-                ZStack(alignment: .topLeading) {
-                    CardShadow(rig: rig)
-                    HangingCard(rig: rig, profile: profile, prints: prints, lanyard: lanyard)
-                    Strap(rig: rig, name: profile.fullName)
-                }
-            }
-            .coordinateSpace(.named(HangingCard.space))
+        ZStack(alignment: .bottom) {
+            Wall()
+
+            // Behind the card, so the card swings in front of it.
+            ShareCardButton(profile: profile)
+                .padding(.bottom, 14)
+
+            hangingCard
+                .ignoresSafeArea()
         }
-        .background { Wall() }
-        .ignoresSafeArea()
         .preferredColorScheme(.light)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: lanyard.turnCount)
         .onChange(of: reduceMotion, initial: true) { lanyard.reduceMotion = reduceMotion }
@@ -45,6 +42,66 @@ struct CardScreen: View {
         }
         .onAppear { lanyard.followGravity() }
         .onDisappear { lanyard.stopFollowingGravity() }
+    }
+
+    private var hangingCard: some View {
+        GeometryReader { proxy in
+            TimelineView(.animation(paused: scenePhase == .background)) { context in
+                let rig = lanyard.rig(at: context.date, in: proxy.size)
+                ZStack(alignment: .topLeading) {
+                    CardShadow(rig: rig)
+                    HangingCard(rig: rig, profile: profile, prints: prints, lanyard: lanyard)
+                    Strap(rig: rig, name: profile.fullName)
+                }
+            }
+            .coordinateSpace(.named(HangingCard.space))
+        }
+    }
+}
+
+/// Sends the web address of the card through the share sheet.
+private struct ShareCardButton: View {
+    let profile: Profile
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasArrived = false
+
+    var body: some View {
+        ShareLink(
+            item: profile.cardLink,
+            subject: Text(verbatim: profile.fullName),
+            message: Text(verbatim: "\(profile.fullName), \(profile.roleLabel)"),
+            preview: SharePreview(profile.fullName, image: Image("Portrait"))
+        ) {
+            HStack(spacing: 10) {
+                Image(systemName: "link")
+                    .font(.system(size: 16, weight: .bold))
+                Text("Share card by link")
+                    .font(.custom("HostGrotesk-Bold", size: 17, relativeTo: .body))
+            }
+            .foregroundStyle(Color.stock)
+            .padding(.horizontal, 26)
+            .frame(minHeight: 54)
+            .background(Color.ink, in: .capsule)
+            .shadow(color: Color(hex: 0x0B1A3A).opacity(0.3), radius: 12, x: -4, y: 9)
+        }
+        .buttonStyle(PressedButtonStyle())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // Waits for the card to open first.
+        .opacity(hasArrived ? 1 : 0)
+        .offset(y: hasArrived || reduceMotion ? 0 : 24)
+        .onAppear {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.9).delay(1.35)) { hasArrived = true }
+        }
+    }
+}
+
+/// Gives under the finger the moment it lands.
+private struct PressedButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.8), value: configuration.isPressed)
     }
 }
 

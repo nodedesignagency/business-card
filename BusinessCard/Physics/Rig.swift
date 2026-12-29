@@ -73,8 +73,12 @@ struct Rig: Sendable {
     mutating func fit(_ newSize: CGSize, settled: Bool) {
         guard newSize != size, newSize.width > 0, newSize.height > 0 else { return }
         size = newSize
-        scale = min(newSize.width * 0.815 / Self.cardSize.width, (newSize.height - 210) / Self.cardSize.height, 1.2)
-        strapLength = max(96, (newSize.height - Self.cardSize.height * scale) / 2) + Self.slot.y * scale
+        scale = min(newSize.width * 0.815 / Self.cardSize.width, (newSize.height - 200) / Self.cardSize.height, 1.2)
+        // Centred where there's room. On short screens it hangs higher, clear of the button below.
+        let cardHeight: Double = Self.cardSize.height * scale
+        let centred: Double = (newSize.height - cardHeight) / 2
+        let clearOfButton: Double = newSize.height - 116 - cardHeight
+        strapLength = max(84, min(centred, clearOfButton)) + Self.slot.y * scale
 
         guard strap.isEmpty || settled else { return }
         anchorHeight = settled ? 0 : -(strapLength + 100)

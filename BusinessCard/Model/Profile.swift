@@ -16,6 +16,8 @@ struct Profile: Equatable, Sendable {
     /// The same number, spaced for reading.
     var phoneLabel: String
     var website: URL
+    /// Where this card lives online. "Share card by link" sends this address.
+    var cardLink: URL
 
     var fullName: String { "\(firstName) \(lastName)" }
     var initials: String { (firstName.prefix(1) + lastName.prefix(1)).uppercased() }
@@ -34,7 +36,8 @@ extension Profile {
         email: "hello@example.com",
         phone: "+15550100142",
         phoneLabel: "+1 555 010 0142",
-        website: URL(string: "https://example.com")!
+        website: URL(string: "https://example.com")!,
+        cardLink: URL(string: "https://example.com/card")!
     )
 }
 
