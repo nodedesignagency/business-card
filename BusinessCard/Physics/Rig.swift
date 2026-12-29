@@ -119,7 +119,7 @@ struct Rig: Sendable {
         }
         let anchor = Vector(size.width / 2, anchorHeight)
 
-        let drag = exp(-(grab == nil ? 1.15 : 5) * dt)
+        let drag = exp(-(grab == nil ? 1.6 : 5) * dt)
         let pull = down * (3400 * dt * dt)
         for index in strap.indices.dropFirst() { Self.advance(&strap[index], drag: drag, pull: pull) }
         Self.advance(&foot, drag: drag, pull: pull)
