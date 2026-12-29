@@ -39,7 +39,7 @@ jobs:
           RECORDER=$!
           STATUS=0
           xcodebuild test-without-building -project BusinessCard.xcodeproj -scheme BusinessCard \
-            -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO \
+            -destination "id=$UDID" -derivedDataPath build -parallel-testing-enabled NO -collect-test-diagnostics never \
             -resultBundlePath out/result.xcresult || STATUS=$?
           kill -INT "$RECORDER"; wait "$RECORDER" || true
           xcrun xcresulttool export attachments --path out/result.xcresult --output-path out/screens || true

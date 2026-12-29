@@ -14,6 +14,8 @@ final class WalkthroughTests: XCTestCase {
         snap("1-hello")
 
         hello.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.25)).press(forDuration: 0.6)
+        pause(0.8)
+        snap("1b-held")
         tapCard(in: app)
         pause(1)
         snap("2-turned")
@@ -24,8 +26,10 @@ final class WalkthroughTests: XCTestCase {
             snap("\(index + 3)-\(name)")
         }
 
-        tapCard(in: app, at: CGVector(dx: 0.2, dy: 0.5))
+        // The far end of the card is covered in links, but it should turn the card, not open one.
+        tapCard(in: app, at: CGVector(dx: 0.4, dy: 0.58))
         pause(1)
+        XCTAssertEqual(app.state, .runningForeground)
         snap("6-contact-turned")
 
         let handOver = app.buttons["hand-over"]
@@ -36,6 +40,7 @@ final class WalkthroughTests: XCTestCase {
         tapCard(in: app)
         pause(1)
         snap("8-facing-them")
+        XCTAssertTrue(app.staticTexts["Facing the person across from you"].exists)
 
         handOver.tap()
         pause(1)

@@ -15,7 +15,7 @@ enum Fan {
     static func placement(slot: Int) -> Placement {
         let depth = Double(slot)
         return Placement(
-            offset: CGSize(width: -8 + depth * 14, height: -depth * 5),
+            offset: CGSize(width: -16 + depth * 14, height: -depth * 5),
             degrees: -3 + depth * 6,
             scale: 1 - depth * 0.03
         )

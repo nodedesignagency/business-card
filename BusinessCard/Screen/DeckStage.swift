@@ -68,9 +68,7 @@ private struct DeckCard: View {
         .frame(width: Fan.cardSize.width, height: Fan.cardSize.height)
         .modifier(Leaning(card: card, tilt: tilt, isActive: isFront))
         .contentShape(.rect(cornerRadius: CardShape.radius))
-        .onTapGesture {
-            if !deck.isDragging { deck.turn(card) }
-        }
+        .gesture(tapToTurn)
         .simultaneousGesture(drag)
         .onChange(of: isTouching) {
             // The system can take a touch away mid-drag, in which case onEnded never runs.
@@ -108,6 +106,15 @@ private struct DeckCard: View {
         let upright = Double(card.halfTurns - card.halfTurns % 2) * 180
         let facesThem = (tilt.reader == .them) != deck.isTurnedToThem
         return upright + (facesThem ? 180 : 0)
+    }
+
+    /// Pressing and holding is for tilting the card, so letting go of a hold doesn't turn it.
+    private var tapToTurn: some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .exclusively(before: TapGesture())
+            .onEnded { result in
+                if case .second = result, !deck.isDragging { deck.turn(card) }
+            }
     }
 
     private var drag: some Gesture {

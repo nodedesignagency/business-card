@@ -16,8 +16,8 @@ struct CardFace: View {
 
         ZStack {
             VStack(spacing: 0) {
-                end(palette.yourEnd) { yourEnd }
-                end(palette.theirEnd) { theirEnd }
+                end(palette.yourEnd, isUpright: !isTurned) { yourEnd }
+                end(palette.theirEnd, isUpright: isTurned) { theirEnd }
                     .rotationEffect(.degrees(180))
             }
             .clipShape(.rect(cornerRadius: 16))
@@ -34,13 +34,15 @@ struct CardFace: View {
         .overlay(CardShape.outline)
     }
 
-    private func end(_ color: Color, @ViewBuilder content: () -> some View) -> some View {
+    /// Links only work on the end facing you. A tap on the other end turns the card instead.
+    private func end(_ color: Color, isUpright: Bool, @ViewBuilder content: () -> some View) -> some View {
         ZStack(alignment: .topLeading) {
             color
             content()
         }
         .frame(width: Self.endSize.width, height: Self.endSize.height, alignment: .topLeading)
         .clipped()
+        .allowsHitTesting(isUpright)
     }
 
     @ViewBuilder private var yourEnd: some View {
