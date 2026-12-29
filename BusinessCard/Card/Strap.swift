@@ -125,8 +125,8 @@ private struct Ribbon {
         var travelled = 0.0
         for index in points.indices {
             let before = points[max(index - 1, 0)], after = points[min(index + 1, points.count - 1)]
-            let along = after - before
-            let length = max(along.length, 0.0001)
+            let along: Vector = after - before
+            let length: Double = max(along.length, 0.0001)
             if index > 0 { travelled += (points[index] - before).length }
             slices.append(Slice(
                 centre: CGPoint(x: points[index].x, y: points[index].y),
@@ -149,16 +149,32 @@ private struct Ribbon {
     /// Catmull-Rom through the points, starting a little above the first so the strap always leaves the screen.
     private static func smooth(_ points: [Vector]) -> [Vector] {
         guard points.count > 2 else { return points }
-        var result = [points[0] - (points[1] - points[0]) * 1.2 - Vector(0, 8)]
+        let lead: Vector = (points[1] - points[0]) * 1.2
+        var result: [Vector] = [points[0] - lead - Vector(0, 8)]
         for index in 0..<points.count - 1 {
-            let a = points[max(index - 1, 0)], b = points[index]
-            let c = points[index + 1], d = points[min(index + 2, points.count - 1)]
+            let a: Vector = points[max(index - 1, 0)]
+            let b: Vector = points[index]
+            let c: Vector = points[index + 1]
+            let d: Vector = points[min(index + 2, points.count - 1)]
+
+            // The curve's coefficients, spelled out in steps the compiler can check quickly.
+            let first: Vector = c - a
+            var second: Vector = a * 2.0
+            second -= b * 5.0
+            second += c * 4.0
+            second -= d
+            var third: Vector = b * 3.0
+            third -= a
+            third -= c * 3.0
+            third += d
+
             for step in 0..<8 {
                 let t = Double(step) / 8
-                let linear = (c - a) * t
-                let square = (a * 2 - b * 5 + c * 4 - d) * (t * t)
-                let cube = (b * 3 - a - c * 3 + d) * (t * t * t)
-                result.append((b * 2 + linear + square + cube) * 0.5)
+                var point: Vector = b * 2.0
+                point += first * t
+                point += second * (t * t)
+                point += third * (t * t * t)
+                result.append(point * 0.5)
             }
         }
         result.append(points[points.count - 1])
@@ -190,9 +206,12 @@ private struct Ribbon {
         guard next > 0 else { return slices[0] }
         let a = slices[next - 1], b = slices[next]
         let t = min(max((distance - a.travelled) / max(b.travelled - a.travelled, 0.0001), 0), 1)
+        let x: Double = a.centre.x + (b.centre.x - a.centre.x) * t
+        let y: Double = a.centre.y + (b.centre.y - a.centre.y) * t
+        let across: Vector = a.across + (b.across - a.across) * t
         return Slice(
-            centre: CGPoint(x: a.centre.x + (b.centre.x - a.centre.x) * t, y: a.centre.y + (b.centre.y - a.centre.y) * t),
-            across: a.across + (b.across - a.across) * t,
+            centre: CGPoint(x: x, y: y),
+            across: across,
             reach: a.reach + (b.reach - a.reach) * t,
             travelled: distance
         )

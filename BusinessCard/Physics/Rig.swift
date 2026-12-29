@@ -163,9 +163,11 @@ struct Rig: Sendable {
     private mutating func follow(_ grab: Grab, cardLength: Double) {
         let last = strap.count - 1
         let axis = (foot.position - hook) / cardLength
-        let held = hook + (foot.position - hook) * grab.along + Vector(-axis.y, axis.x) * grab.across
-        let near = 1 - grab.along
-        let correction = (grab.finger - held) * (0.35 / (near * near + grab.along * grab.along))
+        var held: Vector = hook + (foot.position - hook) * grab.along
+        held += Vector(-axis.y, axis.x) * grab.across
+        let near: Double = 1 - grab.along
+        let pull: Double = 0.35 / (near * near + grab.along * grab.along)
+        let correction: Vector = (grab.finger - held) * pull
         strap[last].position += correction * near
         foot.position += correction * grab.along
     }
@@ -179,7 +181,8 @@ struct Rig: Sendable {
     private static func hold(_ a: inout Vector, _ b: inout Vector, apart: Double, give giveA: Double, _ giveB: Double) {
         let gap = b - a
         let distance = max(gap.length, 0.000001)
-        let correction = gap * ((distance - apart) / distance / (giveA + giveB))
+        let share: Double = (distance - apart) / distance / (giveA + giveB)
+        let correction: Vector = gap * share
         a += correction * giveA
         b -= correction * giveB
     }
