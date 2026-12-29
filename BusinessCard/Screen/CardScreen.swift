@@ -89,9 +89,8 @@ private struct Header: View {
 
     private var subtitle: String {
         guard deck.isHandedOver else { return profile.role }
-        return tilt.isAvailable
-            ? "Lay the phone flat to face them"
-            : "Tap the card to face them"
+        if (tilt.reader == .them) != deck.isTurnedToThem { return "Facing the person across from you" }
+        return tilt.isAvailable ? "Lay the phone flat to face them" : "Tap the card to face them"
     }
 }
 

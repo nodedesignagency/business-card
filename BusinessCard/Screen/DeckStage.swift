@@ -43,16 +43,15 @@ private struct DeckCard: View {
         let isFront = slot == 0
         let place = placement(slot: slot)
         let turn = Angle.degrees(turnDegrees(isFront: isFront))
+        let flip = card.isFaceUp ? 0.0 : 180.0
 
         ZStack {
             // The shadow stays below the card however the card is turned.
-            RoundedRectangle(cornerRadius: CardShape.radius)
-                .fill(Color.ink)
-                .padding(2)
+            Flip(degrees: flip) { shadowPlate } back: { shadowPlate }
                 .rotationEffect(turn)
                 .shadow(color: .black.opacity(isFront ? 0.34 : 0.16), radius: isFront ? 22 : 8, y: isFront ? 20 : 5)
 
-            Flip(degrees: card.isFaceUp ? 0 : 180) {
+            Flip(degrees: flip) {
                 CardFace(
                     suit: card.suit,
                     profile: profile,
@@ -92,6 +91,12 @@ private struct DeckCard: View {
         .accessibilityAction(named: "Turn card around") { deck.turn(card) }
     }
 
+    private var shadowPlate: some View {
+        RoundedRectangle(cornerRadius: CardShape.radius)
+            .fill(Color.ink)
+            .padding(2)
+    }
+
     private func placement(slot: Int) -> Placement {
         if !card.isDealt { return Fan.undealt(slot: slot) }
         return deck.isHandedOver ? Fan.handedOver(slot: slot) : Fan.placement(slot: slot)
@@ -117,10 +122,9 @@ private struct DeckCard: View {
                 if travel > 10 { deck.isDragging = true }
                 guard deck.isDragging, !deck.isHandedOver else { return }
 
-                // Tracking velocity lets the springs pick up at the finger's speed on release.
-                var transaction = Transaction()
-                transaction.tracksVelocity = true
-                withTransaction(transaction) {
+                // A spring this tight stays under the finger, but catches a card that was already
+                // moving without a jump, and hands its speed on to the next spring on release.
+                withAnimation(.interactiveSpring(response: 0.08, dampingFraction: 1, blendDuration: 0)) {
                     let moved = inArtwork(value.translation)
                     card.offset = moved
                     card.swing = Fan.swing(translation: moved, heldAbove: (card.touch?.y ?? 0) < 0)
