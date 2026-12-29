@@ -76,6 +76,11 @@ final class Lanyard {
         }
     }
 
+    /// Swings the card a little when you come back to the app.
+    func greet() {
+        if !reduceMotion { rig.nudge() }
+    }
+
     func turn(by turns: Int, push: Double = 3) {
         rig.turn(by: turns, push: push, animated: !reduceMotion)
         isShowingBack = !rig.halfTurns.isMultiple(of: 2)

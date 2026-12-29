@@ -2,6 +2,7 @@
 
 A digital business card for iPhone: one printed badge, hanging from the top of the phone on a woven strap.
 
+- **It makes an entrance.** The strap drops in with the card folded flat, and the card opens towards you, swings past and settles. Come back to the app and it gives a small swing.
 - **It hangs.** Tilt the phone and the card swings towards real gravity. Drag it, throw it, let it settle.
 - **It turns over.** Tap it, or flick it sideways, and the strap twists as it spins round. The back has a QR code that saves the contact, plus email, phone, website and sharing.
 - **It catches the light.** The laminate sheen and the foil seal move with the angle of the card.

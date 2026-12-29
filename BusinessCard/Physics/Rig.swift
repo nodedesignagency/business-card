@@ -41,6 +41,8 @@ struct Rig: Sendable {
     private var foot = Particle(.zero)
     private var anchorHeight = 0.0
     private var anchorSpeed = 0.0
+    /// A beat before the entrance, so it isn't lost behind the app's opening zoom.
+    private var pause = 0.0
     var grab: Grab?
 
     /// Which way is down, as a unit vector in screen space.
@@ -50,8 +52,10 @@ struct Rig: Sendable {
 
     /// Rotation around the strap, in radians. Whole half turns show the front or the back.
     private(set) var yaw = 0.0
+    /// Rotation about the slot, in radians: the bottom of the card swinging towards you (positive) or away.
     private(set) var pitch = 0.0
     private var yawSpeed = 0.0
+    private var pitchSpeed = 0.0
     private(set) var halfTurns = 0
 
     var hook: Vector { strap.last?.position ?? .zero }
@@ -64,7 +68,8 @@ struct Rig: Sendable {
 
     // MARK: Setting up
 
-    /// Fits the rig to the screen. The first call hangs the card above the top edge, ready to drop.
+    /// Fits the rig to the screen. The first call puts the card out of sight above the top edge,
+    /// folded up flat, ready to drop in and swing open.
     mutating func fit(_ newSize: CGSize, settled: Bool) {
         guard newSize != size, newSize.width > 0, newSize.height > 0 else { return }
         size = newSize
@@ -72,14 +77,17 @@ struct Rig: Sendable {
         strapLength = max(96, (newSize.height - Self.cardSize.height * scale) / 2) + Self.slot.y * scale
 
         guard strap.isEmpty || settled else { return }
-        // Starting out of sight, the whole thing falls until the top of the strap reaches the screen.
-        anchorHeight = settled ? 0 : -(strapLength + Self.cardSize.height * scale + 30)
+        anchorHeight = settled ? 0 : -(strapLength + 100)
+        anchorSpeed = 0
+        pause = settled ? 0 : 0.3
+        pitch = settled ? 0 : 1.5
+        pitchSpeed = 0
         let top = Vector(newSize.width / 2, anchorHeight)
-        let hang = settled ? Vector(0, 1) : Vector(sin(0.2), cos(0.2))
+        let hang = settled ? Vector(0, 1) : Vector(sin(0.14), cos(0.14))
         strap = (0..<8).map { Particle(top + hang * (strapLength * Double($0) / 7)) }
         foot = Particle(top + hang * (strapLength + Self.cardLength * scale))
-        // It comes down back first, and twirls round to face you once the strap catches.
-        yaw = settled ? Double(halfTurns) * .pi : -.pi * 1.15
+        // Slightly turned, so it straightens up to face you as it opens.
+        yaw = settled ? Double(halfTurns) * .pi : -0.5
         yawSpeed = 0
     }
 
@@ -108,10 +116,20 @@ struct Rig: Sendable {
         }
     }
 
+    /// A light push from in front, to show it's alive.
+    mutating func nudge() {
+        pitchSpeed -= 2.6
+        foot.previous.x -= 1.4
+    }
+
     // MARK: Moving
 
     mutating func step(_ dt: Double) {
         guard let last = strap.indices.last else { return }
+        guard pause <= 0 else {
+            pause -= dt
+            return
+        }
 
         if anchorHeight < 0 {
             anchorSpeed += 3000 * dt
@@ -154,10 +172,17 @@ struct Rig: Sendable {
         // Swinging sideways twists the card a little, like a badge catching the air.
         let speed = (hook.x + foot.position.x - strap[last].previous.x - foot.previous.x) / 2 / dt
         let rest = Double(halfTurns) * .pi + min(max(speed * 0.00035, -0.35), 0.35) + (press?.x ?? 0) * 0.2
-        guard anchorHeight == 0 else { return }
         yawSpeed += ((rest - yaw) * 62 - yawSpeed * 6.4) * dt
         yaw += yawSpeed * dt
-        pitch += (-(press?.y ?? 0) * 0.14 - pitch) * (1 - exp(-14 * dt))
+
+        // Front to back the card is a pendulum hinged at the slot. It stays folded until the strap
+        // is halfway down, then falls open towards you and swings until it settles.
+        guard anchorHeight > -strapLength * 0.5 else { return }
+        let level: Double = -(press?.y ?? 0) * 0.14
+        let stiffness: Double = press == nil ? 24 : 190
+        let friction: Double = press == nil ? 2.3 : 24
+        pitchSpeed += (-stiffness * sin(pitch - level) - friction * pitchSpeed) * dt
+        pitch += pitchSpeed * dt
     }
 
     private mutating func follow(_ grab: Grab, cardLength: Double) {

@@ -8,6 +8,7 @@ struct CardScreen: View {
     @State private var prints: Prints
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @State private var wasAway = false
 
     init(profile: Profile) {
         self.profile = profile
@@ -31,6 +32,17 @@ struct CardScreen: View {
         .preferredColorScheme(.light)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: lanyard.turnCount)
         .onChange(of: reduceMotion, initial: true) { lanyard.reduceMotion = reduceMotion }
+        .onChange(of: scenePhase) {
+            switch scenePhase {
+            case .background:
+                wasAway = true
+            case .active where wasAway:
+                wasAway = false
+                lanyard.greet()
+            default:
+                break
+            }
+        }
         .onAppear { lanyard.followGravity() }
         .onDisappear { lanyard.stopFollowingGravity() }
     }
@@ -221,14 +233,17 @@ private struct Finish: View {
 private struct CardShadow: View {
     let rig: Rig
 
+    /// How far the card is reaching out from the wall. Its shadow drops lower, softer and fainter.
+    private var reach: Double { max(0, sin(rig.pitch)) }
+
     var body: some View {
         RoundedRectangle(cornerRadius: 24)
-            .fill(Color(hex: 0x0B1A3A).opacity(0.42))
+            .fill(Color(hex: 0x0B1A3A).opacity(0.42 - reach * 0.2))
             .frame(width: Rig.cardSize.width, height: Rig.cardSize.height)
             .modifier(CardTurn(rig: rig, yaw: rig.yaw))
             .modifier(CardPlacement(rig: rig))
-            .blur(radius: 20)
-            .offset(x: -16 * rig.scale, y: 26 * rig.scale)
+            .blur(radius: 20 + reach * 26)
+            .offset(x: -16 * rig.scale, y: (26 + reach * 90) * rig.scale)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
