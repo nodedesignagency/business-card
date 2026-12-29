@@ -17,24 +17,24 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+
+      - name: Build
+        run: |
+          xcodebuild build-for-testing -project BusinessCard.xcodeproj -scheme BusinessCard \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES -quiet
 
       - name: Boot an iPhone
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone [0-9]+ Pro$"))] | last | .udid')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
-
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project BusinessCard.xcodeproj -scheme BusinessCard \
-            -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          xcrun simctl bootstatus "$UDID"
 
       - name: Walk through the screen
         run: |
           mkdir -p out
-          xcrun simctl bootstatus "$UDID"
           xcrun simctl io "$UDID" recordVideo --codec h264 --force out/walkthrough.mov &
           RECORDER=$!
           STATUS=0
@@ -46,7 +46,7 @@ jobs:
           rm -rf out/result.xcresult
           exit $STATUS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: walkthrough

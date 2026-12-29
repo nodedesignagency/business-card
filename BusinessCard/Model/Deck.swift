@@ -31,7 +31,7 @@ final class Card: Identifiable {
 @MainActor
 @Observable
 final class Deck {
-    let cards = Suit.allCases.map(Card.init)
+    let cards = Suit.allCases.map { Card(suit: $0) }
 
     private(set) var frontIndex = 0
     private(set) var isHandedOver = false
