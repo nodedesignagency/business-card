@@ -1,30 +1,23 @@
 # Business card
 
-A digital business card for iPhone, dealt as a hand of four playing cards. Like a court card, each one is double-ended: your end reads the right way up for you, the other end for the person across the table.
+A digital business card for iPhone: one printed badge, hanging from the top of the phone on a woven strap.
 
-| Card | Your end | Their end |
-| --- | --- | --- |
-| ♥ Hello | You at work | You off the clock |
-| ♦ Skills | Skills, scored 2 to 10 | What to hire you for |
-| ♣ Where and when | Live clock in your city | House rules |
-| ♠ Contact | Email, phone, website | Social profiles |
+- **It hangs.** Tilt the phone and the card swings towards real gravity. Drag it, throw it, let it settle.
+- **It turns over.** Tap it, or flick it sideways, and the strap twists as it spins round. The back has a QR code that saves the contact, plus email, phone, website and sharing.
+- **It catches the light.** The laminate sheen and the foil seal move with the angle of the card.
 
-- **Throw** the top card in any direction to see the next one, or tap a suit to riffle to it.
-- **Tap** a card to turn it around. Whichever portrait is upright wakes up.
-- **Press** a card, or lean the phone, and it tilts, catches the light, and the eyes follow.
-- **Hand it over** flips the card and builds a QR code of your contact. Lay the phone flat and the card turns to face the other person.
-- **Share** sends the same contact as a `.vcf` file.
+There are no other controls. The card is the interface.
 
 ## Run it
 
-Open `BusinessCard.xcodeproj` in Xcode 16 or later and run on iOS 17 or later. To run on your own iPhone, choose your team and a bundle identifier under Signing & Capabilities. Leaning needs a real phone; in the Simulator, tap the QR card to turn it.
+Open `BusinessCard.xcodeproj` in Xcode 16 or later and run on iOS 17 or later. To run on your own iPhone, choose your team and a bundle identifier under Signing & Capabilities. Hanging by gravity needs a real phone; in the Simulator, drag the card.
 
 ## Make it yours
 
-- **Words and links:** `BusinessCard/Model/Profile.swift`. The details in there are samples.
-- **Colours:** `BusinessCard/Model/Suit.swift`.
-- **Portraits:** the SVG layers in `BusinessCard/Assets.xcassets/Portrait`. The eyes are drawn in `Cards/PortraitEnd.swift`, so keep them lined up with the glasses if you redraw the head.
+- **Details:** `BusinessCard/Model/Profile.swift`. The ones in there are samples.
+- **Photo:** replace `portrait.png` in `BusinessCard/Assets.xcassets/Portrait.imageset` with a waist-up cut-out of yourself on a transparent background, about 990 by 1140 pixels, with your head near the top. Any photo works: the app turns it into the halftone print itself. The one in there is a generated stand-in, not a real person.
+- **Colours:** the two inks, the card stock and the wall are at the top of `BusinessCard/Card/Ink.swift`.
 
-Every push builds the app and plays through it on a simulator. The screenshots and video are attached to the run under Actions.
+Every push builds the app and handles the card on a simulator. The screenshots and video are attached to the run under Actions.
 
-Fonts are Dela Gothic One and Familjen Grotesk, both under the SIL Open Font License (see `BusinessCard/Fonts`).
+Fonts are League Gothic and Host Grotesk, both under the SIL Open Font License (see `BusinessCard/Fonts`).

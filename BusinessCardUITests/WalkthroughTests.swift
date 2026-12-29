@@ -1,6 +1,6 @@
 import XCTest
 
-/// Plays through the screen the way a person would, saving a screenshot at each stop.
+/// Handles the card the way a person would, saving a screenshot at each stop.
 @MainActor
 final class WalkthroughTests: XCTestCase {
     func testWalkthrough() throws {
@@ -8,57 +8,50 @@ final class WalkthroughTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        let hello = app.descendants(matching: .any)["card-hearts"]
-        XCTAssertTrue(hello.waitForExistence(timeout: 10))
-        pause(2.6)
-        snap("1-hello")
+        let card = app.descendants(matching: .any)["card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        pause(6)
+        snap("1-front")
+        XCTAssertFalse(link("Email", in: app).exists)
 
-        hello.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.25)).press(forDuration: 0.6)
-        pause(0.8)
-        snap("1b-held")
-        tapCard(in: app)
-        pause(1)
-        snap("2-turned")
+        // Swinging the card about shouldn't turn it over.
+        drag(in: app, from: CGVector(dx: 0.5, dy: 0.6), to: CGVector(dx: 0.72, dy: 0.5), speed: .slow)
+        snap("2-swinging")
+        pause(5)
+        XCTAssertFalse(link("Email", in: app).exists)
 
-        for (index, name) in ["skills", "clock", "contact"].enumerated() {
-            throwCard(in: app)
-            pause(1.1)
-            snap("\(index + 3)-\(name)")
+        tap(CGVector(dx: 0.5, dy: 0.5), in: app)
+        pause(3)
+        snap("3-back")
+        for action in ["Email", "Call", "Visit", "Share"] {
+            XCTAssertTrue(link(action, in: app).exists, "\(action) is missing from the back")
         }
 
-        // The far end of the card is covered in links, but it should turn the card, not open one.
-        tapCard(in: app, at: CGVector(dx: 0.4, dy: 0.58))
-        pause(1)
+        // Dragging from a link moves the card. It shouldn't open anything.
+        drag(in: app, from: CGVector(dx: 0.4, dy: 0.7), to: CGVector(dx: 0.3, dy: 0.66), speed: .slow)
+        pause(4)
         XCTAssertEqual(app.state, .runningForeground)
-        snap("6-contact-turned")
 
-        let handOver = app.buttons["hand-over"]
-        handOver.tap()
-        pause(1.5)
-        snap("7-handed-over")
-
-        tapCard(in: app)
-        pause(1)
-        snap("8-facing-them")
-        XCTAssertTrue(app.staticTexts["Facing the person across from you"].exists)
-
-        handOver.tap()
-        pause(1)
-        app.buttons["Hello"].tap()
-        pause(1.2)
-        XCTAssertTrue(app.buttons["Hello"].isSelected)
-        snap("9-back-to-hello")
+        // A quick flick spins it back round.
+        drag(in: app, from: CGVector(dx: 0.3, dy: 0.45), to: CGVector(dx: 0.9, dy: 0.45), speed: XCUIGestureVelocity(2600))
+        snap("4-flicked")
+        pause(5)
+        snap("5-front-again")
+        XCTAssertFalse(link("Email", in: app).exists)
     }
 
-    private func tapCard(in app: XCUIApplication, at point: CGVector = CGVector(dx: 0.5, dy: 0.5)) {
+    private func link(_ action: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", action)).firstMatch
+    }
+
+    private func tap(_ point: CGVector, in app: XCUIApplication) {
         app.windows.firstMatch.coordinate(withNormalizedOffset: point).tap()
     }
 
-    private func throwCard(in app: XCUIApplication) {
+    private func drag(in app: XCUIApplication, from: CGVector, to: CGVector, speed: XCUIGestureVelocity) {
         let window = app.windows.firstMatch
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.4))
-        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.46))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+        window.coordinate(withNormalizedOffset: from)
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: to), withVelocity: speed, thenHoldForDuration: 0)
     }
 
     private func pause(_ seconds: TimeInterval) {

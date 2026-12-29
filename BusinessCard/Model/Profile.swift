@@ -1,22 +1,14 @@
 import Foundation
 
-/// Everything printed on the cards. Edit `Profile.mine` to make this yours.
+/// Everything printed on the card. Edit `Profile.mine` to make it yours, and swap the photo
+/// in Assets.xcassets/Portrait for a cut-out of yourself on a transparent background.
 struct Profile: Equatable, Sendable {
-    struct Skill: Equatable, Sendable {
-        /// 2 to 10, like the number on a playing card.
-        var rank: Int
-        var name: String
-    }
-
-    struct Social: Equatable, Sendable {
-        var name: String
-        var handle: String
-        var url: URL
-    }
-
     var firstName: String
     var lastName: String
-    var role: String
+    /// Printed to the left of the portrait, one entry per line.
+    var role: [String]
+    /// Printed to the right of the portrait, one entry per line.
+    var place: [String]
 
     var email: String
     /// Digits as they should be dialled, with the country code.
@@ -25,48 +17,24 @@ struct Profile: Equatable, Sendable {
     var phoneLabel: String
     var website: URL
 
-    var city: String
-    var timeZone: TimeZone
-
-    var skills: [Skill]
-    var services: [String]
-    var houseRules: [String]
-    var socials: [Social]
-
     var fullName: String { "\(firstName) \(lastName)" }
-    var initial: String { String(firstName.prefix(1)).uppercased() }
+    var initials: String { (firstName.prefix(1) + lastName.prefix(1)).uppercased() }
+    var roleLabel: String { role.joined(separator: " ") }
+    var placeLabel: String { place.joined(separator: " ") }
     var websiteLabel: String { website.host() ?? website.absoluteString }
 }
 
 extension Profile {
-    /// Sample details. Four skills, up to four services and three of everything else fit best.
+    /// Sample details.
     static let mine = Profile(
         firstName: "Remi",
         lastName: "Vale",
-        role: "Brand and motion designer",
+        role: ["Brand and", "motion", "designer"],
+        place: ["Lisbon,", "Portugal"],
         email: "hello@example.com",
         phone: "+15550100142",
         phoneLabel: "+1 555 010 0142",
-        website: URL(string: "https://example.com")!,
-        city: "Lisbon",
-        timeZone: TimeZone(identifier: "Europe/Lisbon") ?? .current,
-        skills: [
-            Skill(rank: 9, name: "Type"),
-            Skill(rank: 10, name: "Colour"),
-            Skill(rank: 8, name: "Motion"),
-            Skill(rank: 7, name: "Code"),
-        ],
-        services: ["Brand identity", "Title sequences", "Packaging", "Launch films"],
-        houseRules: [
-            "I answer within a day.",
-            "No calls before ten.",
-            "One round of notes beats five.",
-        ],
-        socials: [
-            Social(name: "Instagram", handle: "@remivale", url: URL(string: "https://example.com/instagram")!),
-            Social(name: "Are.na", handle: "remi-vale", url: URL(string: "https://example.com/arena")!),
-            Social(name: "LinkedIn", handle: "in/remivale", url: URL(string: "https://example.com/linkedin")!),
-        ]
+        website: URL(string: "https://example.com")!
     )
 }
 
@@ -78,7 +46,7 @@ extension Profile {
             "VERSION:3.0",
             "N:\(Self.escaped(lastName));\(Self.escaped(firstName));;;",
             "FN:\(Self.escaped(fullName))",
-            "TITLE:\(Self.escaped(role))",
+            "TITLE:\(Self.escaped(roleLabel))",
             "EMAIL;TYPE=INTERNET:\(email)",
             "TEL;TYPE=CELL:\(phone)",
             "URL:\(website.absoluteString)",

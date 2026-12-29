@@ -1,0 +1,197 @@
+import Foundation
+
+typealias Vector = SIMD2<Double>
+
+extension SIMD2<Double> {
+    var length: Double { (x * x + y * y).squareRoot() }
+}
+
+/// A strap hanging from the top of the screen with a stiff card on the end of it.
+///
+/// Each point remembers where it was a step ago, so its speed is implied (Verlet integration).
+/// The strap can go slack but not stretch, and the card is two points held a fixed distance apart.
+struct Rig: Sendable {
+    struct Particle: Sendable {
+        var position: Vector
+        var previous: Vector
+
+        init(_ position: Vector) {
+            self.position = position
+            previous = position
+        }
+    }
+
+    /// A finger holding the card, `along` its length (0 at the slot) and `across` it in points.
+    struct Grab: Sendable {
+        var along: Double
+        var across: Double
+        var finger: Vector
+    }
+
+    static let cardSize = CGSize(width: 300, height: 476)
+    /// The slot the strap passes through, measured from the top left of the card.
+    static let slot = CGPoint(x: 150, y: 27)
+    private static let cardLength = 300.0
+
+    private(set) var size = CGSize.zero
+    private(set) var scale = 1.0
+    private(set) var strapLength = 0.0
+
+    private(set) var strap: [Particle] = []
+    private var foot = Particle(.zero)
+    private var anchorHeight = 0.0
+    private var anchorSpeed = 0.0
+    var grab: Grab?
+
+    /// Which way is down, as a unit vector in screen space.
+    var down = Vector(0, 1)
+    /// Where the finger presses on the card, each axis from -1 to 1. Tips the card slightly.
+    var press: Vector?
+
+    /// Rotation around the strap, in radians. Whole half turns show the front or the back.
+    private(set) var yaw = 0.0
+    private(set) var pitch = 0.0
+    private var yawSpeed = 0.0
+    private(set) var halfTurns = 0
+
+    var hook: Vector { strap.last?.position ?? .zero }
+
+    /// The card's lean from upright, in radians, clockwise.
+    var lean: Double {
+        let along = foot.position - hook
+        return atan2(-along.x, along.y)
+    }
+
+    // MARK: Setting up
+
+    /// Fits the rig to the screen. The first call hangs the card above the top edge, ready to drop.
+    mutating func fit(_ newSize: CGSize, settled: Bool) {
+        guard newSize != size, newSize.width > 0, newSize.height > 0 else { return }
+        size = newSize
+        scale = min(newSize.width * 0.815 / Self.cardSize.width, (newSize.height - 210) / Self.cardSize.height, 1.2)
+        strapLength = max(96, (newSize.height - Self.cardSize.height * scale) / 2) + Self.slot.y * scale
+
+        guard strap.isEmpty || settled else { return }
+        // Starting out of sight, the whole thing falls until the top of the strap reaches the screen.
+        anchorHeight = settled ? 0 : -(strapLength + Self.cardSize.height * scale + 30)
+        let top = Vector(newSize.width / 2, anchorHeight)
+        let hang = settled ? Vector(0, 1) : Vector(sin(0.2), cos(0.2))
+        strap = (0..<8).map { Particle(top + hang * (strapLength * Double($0) / 7)) }
+        foot = Particle(top + hang * (strapLength + Self.cardLength * scale))
+        // It comes down back first, and twirls round to face you once the strap catches.
+        yaw = settled ? Double(halfTurns) * .pi : -.pi * 1.15
+        yawSpeed = 0
+    }
+
+    // MARK: Handling
+
+    mutating func take(at point: Vector) {
+        let axis = (foot.position - hook) / (Self.cardLength * scale)
+        let reach = point - hook
+        let along = reach.x * axis.x + reach.y * axis.y
+        let across = reach.y * axis.x - reach.x * axis.y
+        grab = Grab(along: along / (Self.cardLength * scale), across: across, finger: point)
+        press = Vector(
+            min(max(-across / (150 * scale), -1), 1),
+            min(max((along - 200 * scale) / (238 * scale), -1), 1)
+        )
+    }
+
+    /// Turns the card over, one half turn per unit. `push` is how hard it is spun.
+    mutating func turn(by turns: Int, push: Double = 3, animated: Bool = true) {
+        halfTurns += turns
+        if animated {
+            yawSpeed += Double(turns) * push
+        } else {
+            yaw = Double(halfTurns) * .pi
+            yawSpeed = 0
+        }
+    }
+
+    // MARK: Moving
+
+    mutating func step(_ dt: Double) {
+        guard let last = strap.indices.last else { return }
+
+        if anchorHeight < 0 {
+            anchorSpeed += 3000 * dt
+            anchorHeight = min(0, anchorHeight + anchorSpeed * dt)
+        }
+        let anchor = Vector(size.width / 2, anchorHeight)
+
+        let drag = exp(-(grab == nil ? 1.15 : 5) * dt)
+        let pull = down * (3400 * dt * dt)
+        for index in strap.indices.dropFirst() { Self.advance(&strap[index], drag: drag, pull: pull) }
+        Self.advance(&foot, drag: drag, pull: pull)
+
+        let link = strapLength / Double(last)
+        let cardLength = Self.cardLength * scale
+        for _ in 0..<14 {
+            strap[0].position = anchor
+            if let grab { follow(grab, cardLength: cardLength) }
+            for index in 0..<last {
+                var upper = strap[index].position
+                var lower = strap[index + 1].position
+                guard (lower - upper).length > link else { continue }
+                // The card is far heavier than the strap, so the strap does most of the moving.
+                Self.hold(&upper, &lower, apart: link, give: index == 0 ? 0 : 1, index == last - 1 ? 0.12 : 1)
+                strap[index].position = upper
+                strap[index + 1].position = lower
+            }
+            Self.hold(&strap[last].position, &foot.position, apart: cardLength, give: 0.5, 0.5)
+        }
+
+        // Link by link, the heavy card would stretch the strap a long way before it caught.
+        // So the strap also resists as a whole: a little give, then a hard stop.
+        let reach = strap[last].position - anchor
+        if reach.length > strapLength {
+            let eased = reach.length + (strapLength - reach.length) * 0.12
+            strap[last].position = anchor + reach * (min(eased, strapLength * 1.07) / reach.length)
+        }
+        let along = foot.position - strap[last].position
+        foot.position = strap[last].position + along * (cardLength / max(along.length, 0.000001))
+
+        // Swinging sideways twists the card a little, like a badge catching the air.
+        let speed = (hook.x + foot.position.x - strap[last].previous.x - foot.previous.x) / 2 / dt
+        let rest = Double(halfTurns) * .pi + min(max(speed * 0.00035, -0.35), 0.35) + (press?.x ?? 0) * 0.2
+        guard anchorHeight == 0 else { return }
+        yawSpeed += ((rest - yaw) * 62 - yawSpeed * 6.4) * dt
+        yaw += yawSpeed * dt
+        pitch += (-(press?.y ?? 0) * 0.14 - pitch) * (1 - exp(-14 * dt))
+    }
+
+    private mutating func follow(_ grab: Grab, cardLength: Double) {
+        let last = strap.count - 1
+        let axis = (foot.position - hook) / cardLength
+        let held = hook + (foot.position - hook) * grab.along + Vector(-axis.y, axis.x) * grab.across
+        let near = 1 - grab.along
+        let correction = (grab.finger - held) * (0.35 / (near * near + grab.along * grab.along))
+        strap[last].position += correction * near
+        foot.position += correction * grab.along
+    }
+
+    private static func advance(_ particle: inout Particle, drag: Double, pull: Vector) {
+        let velocity = (particle.position - particle.previous) * drag
+        particle.previous = particle.position
+        particle.position += velocity + pull
+    }
+
+    private static func hold(_ a: inout Vector, _ b: inout Vector, apart: Double, give giveA: Double, _ giveB: Double) {
+        let gap = b - a
+        let distance = max(gap.length, 0.000001)
+        let correction = gap * ((distance - apart) / distance / (giveA + giveB))
+        a += correction * giveA
+        b -= correction * giveB
+    }
+}
+
+extension Rig {
+    /// Turns device gravity into a direction to hang in. Lying flat there is no useful "down", so the card hangs straight.
+    static func down(gravityX x: Double, gravityY y: Double) -> Vector {
+        let strength = (x * x + y * y).squareRoot()
+        guard strength > 0.3 else { return Vector(0, 1) }
+        let limit = 40 * Double.pi / 180
+        let angle = min(max(atan2(x, -y), -limit), limit)
+        return Vector(sin(angle), cos(angle))
+    }
+}
